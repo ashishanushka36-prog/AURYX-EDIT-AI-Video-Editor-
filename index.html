@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sheru AI Video Studio — Full-Stack App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', 'Noto Sans Devanagari', sans-serif; background: #070a12; color: #f8fafc; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-slate-800 bg-slate-900/90 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold text-white">Sheru AI Video Studio</h1>
+        <p class="text-xs text-slate-400">Gemini Script + Veo 3D Video + Hindi Neural TTS + FFmpeg</p>
+      </div>
+      <select id="ratioSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-200">
+        <option value="9:16">9:16 Reels / Shorts</option>
+        <option value="16:9">16:9 YouTube</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="max-w-5xl w-full mx-auto px-4 py-6 flex flex-col gap-5">
+    <!-- Step 1: Story Idea -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+      <label for="ideaInput" class="text-sm font-semibold text-amber-400">1. Apni Kahani ka Idea Likhein</label>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="ideaInput" type="text" class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" value="Sheru Bhai white lion aur uska beta helicopter se duniya ka sabse mehenga gaming PC kharidne jaate hain" />
+        <button id="genStoryBtn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">
+          Generate Storyboard
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 2: Scenes Editor -->
+    <section id="scenesWrap" class="flex flex-col gap-3"></section>
+
+    <!-- Step 3: Render Full AI MP4 -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+          <input id="subCheckbox" type="checkbox" checked class="accent-amber-500" />
+          <span>Burn Hindi Subtitles into Video</span>
+        </label>
+        <button id="renderVideoBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm cursor-pointer">
+          Create Full AI Video (.mp4)
+        </button>
+      </div>
+
+      <div id="progressBox" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div class="flex justify-between text-xs text-slate-300 mb-1.5">
+          <span id="statusText">Starting...</span>
+          <span id="pctText">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="pctBar" class="h-full bg-amber-500 transition-all" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="resultBox" class="hidden flex flex-col gap-3 pt-2">
+        <video id="resultVideo" controls class="w-full max-h-[480px] rounded-xl bg-black"></video>
+        <a id="downloadLink" href="#" download="sheru-ai-reel.mp4" class="self-start px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Download MP4</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let scenes = [];
+    const ideaInput = document.getElementById("ideaInput");
+    const ratioSelect = document.getElementById("ratioSelect");
+    const scenesWrap = document.getElementById("scenesWrap");
+    const genStoryBtn = document.getElementById("genStoryBtn");
+    const renderVideoBtn = document.getElementById("renderVideoBtn");
+    const subCheckbox = document.getElementById("subCheckbox");
+    const progressBox = document.getElementById("progressBox");
+    const statusText = document.getElementById("statusText");
+    const pctText = document.getElementById("pctText");
+    const pctBar = document.getElementById("pctBar");
+    const resultBox = document.getElementById("resultBox");
+    const resultVideo = document.getElementById("resultVideo");
+    const downloadLink = document.getElementById("downloadLink");
+
+    function renderScenes() {
+      scenesWrap.innerHTML = "";
+      scenes.forEach((sc, i) => {
+        const div = document.createElement("div");
+        div.className = "bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5";
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-amber-400">Scene ${i + 1} — ${sc.character} (${sc.voice_gender})</span>
+            <span class="text-xs text-slate-400">${sc.overlay || ""}</span>
+          </div>
+          <textarea rows="2" class="dlg w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-sm text-white">${sc.dialogue}</textarea>
+          <textarea rows="2" class="prm w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs text-sky-300">${sc.video_prompt}</textarea>
+        `;
+        div.querySelector(".dlg").addEventListener("input", e => { sc.dialogue = e.target.value; });
+        div.querySelector(".prm").addEventListener("input", e => { sc.video_prompt = e.target.value; });
+        scenesWrap.appendChild(div);
+      });
+    }
+
+    genStoryBtn.addEventListener("click", async () => {
+      genStoryBtn.disabled = true;
+      genStoryBtn.textContent = "Generating...";
+      try {
+        const res = await fetch("/api/generate-storyboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idea: ideaInput.value,
+            num_scenes: 4,
+            aspect_ratio: ratioSelect.value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed");
+        scenes = data.scenes || [];
+        renderScenes();
+      } catch (err) {
+        statusText.textContent = "Error: " + err.message;
+        progressBox.classList.remove("hidden");
+      } finally {
+        genStoryBtn.disabled = false;
+        genStoryBtn.textContent = "Generate Storyboard";
+      }
+    });
+
+    renderVideoBtn.addEventListener("click", async () => {
+      if (!scenes.length) return;
+      renderVideoBtn.disabled = true;
+      progressBox.classList.remove("hidden");
+      resultBox.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/generate-video", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenes,
+            aspect_ratio: ratioSelect.value,
+            burn_subtitles: subCheckbox.checked
+          })
+        });
+        const { job_id } = await res.json();
+
+        const poll = setInterval(async () => {
+          const r = await fetch(`/api/jobs/${job_id}`);
+          const job = await r.json();
+          statusText.textContent = job.status;
+          pctText.textContent = `${job.progress}%`;
+          pctBar.style.width = `${job.progress}%`;
+
+          if (job.video_url) {
+            clearInterval(poll);
+            resultVideo.src = job.video_url;
+            downloadLink.href = job.video_url;
+            resultBox.classList.remove("hidden");
+            renderVideoBtn.disabled = false;
+          } else if (job.error) {
+            clearInterval(poll);
+            statusText.textContent = "Error: " + job.error;
+            renderVideoBtn.disabled = false;
+          }
+        }, 2500);
+      } catch (err) {
+        statusText.textContent = "Error: " + err.message;
+        renderVideoBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
